@@ -64,12 +64,12 @@ BEGIN
   PERFORM pg_catalog.set_config('app.bypass_column_guards', 'on', true);
 
   -- Clamp caller local date to +/- 1 day from UTC
-  v_tear_date := pg_catalog.greatest(
+  v_tear_date := greatest(
     v_utc_today - 1,
-    pg_catalog.least(v_utc_today + 1, pg_catalog.coalesce(p_local_date, v_utc_today))
+    least(v_utc_today + 1, coalesce(p_local_date, v_utc_today))
   );
 
-  v_stamp_style := pg_catalog.coalesce(pg_catalog.nullif(pg_catalog.btrim(p_stamp_style), ''), 'done_lime');
+  v_stamp_style := coalesce(nullif(pg_catalog.btrim(p_stamp_style), ''), 'done_lime');
   v_stamp_style := pg_catalog.substr(v_stamp_style, 1, 48);
 
   UPDATE public.tickets
@@ -107,7 +107,7 @@ BEGIN
     v_streak.last_torn_local_date := v_tear_date;
   END IF;
 
-  v_streak.longest_streak_days := pg_catalog.greatest(v_streak.longest_streak_days, v_streak.current_streak_days);
+  v_streak.longest_streak_days := greatest(v_streak.longest_streak_days, v_streak.current_streak_days);
   v_streak.total_torn_count := v_streak.total_torn_count + 1;
 
   UPDATE public.streaks
@@ -258,16 +258,16 @@ BEGIN
 
   PERFORM pg_catalog.set_config('app.bypass_column_guards', 'on', true);
 
-  v_snap := pg_catalog.coalesce(v_post.snapshot_json, '{}'::jsonb);
+  v_snap := coalesce(v_post.snapshot_json, '{}'::jsonb);
 
   BEGIN
-    v_type := pg_catalog.coalesce((v_snap ->> 'type')::public.ticket_type, 'custom'::public.ticket_type);
+    v_type := coalesce((v_snap ->> 'type')::public.ticket_type, 'custom'::public.ticket_type);
   EXCEPTION WHEN OTHERS THEN
     v_type := 'custom'::public.ticket_type;
   END;
 
   IF pg_catalog.jsonb_typeof(v_snap -> 'tags') = 'array' THEN
-    SELECT pg_catalog.coalesce(pg_catalog.array_agg(val), '{}')
+    SELECT coalesce(pg_catalog.array_agg(val), '{}')
     INTO v_tags
     FROM pg_catalog.jsonb_array_elements_text(v_snap -> 'tags') AS val;
   ELSE
@@ -303,7 +303,7 @@ BEGIN
     v_type,
     'saved',
     'private',
-    pg_catalog.substr(pg_catalog.coalesce(pg_catalog.nullif(pg_catalog.btrim(v_snap ->> 'title'), ''), 'Saved Ticket'), 1, 140),
+    pg_catalog.substr(coalesce(nullif(pg_catalog.btrim(v_snap ->> 'title'), ''), 'Saved Ticket'), 1, 140),
     pg_catalog.substr(v_snap ->> 'subtitle', 1, 140),
     pg_catalog.substr(v_snap ->> 'summary', 1, 500),
     pg_catalog.substr(v_snap ->> 'place_name', 1, 120),
@@ -312,7 +312,7 @@ BEGIN
     'saved_from_post',
     NULLIF(v_snap ->> 'image_aspect', '')::real,
     pg_catalog.substr(v_snap ->> 'image_blurhash', 1, 128),
-    pg_catalog.coalesce(v_tags, '{}'),
+    coalesce(v_tags, '{}'),
     v_meta,
     p_post_id,
     v_post.author_id
@@ -377,7 +377,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.post_likes WHERE post_id = p_post_id AND user_id = v_uid) THEN
     DELETE FROM public.post_likes WHERE post_id = p_post_id AND user_id = v_uid;
     UPDATE public.posts
-    SET like_count = pg_catalog.greatest(0, like_count - 1)
+    SET like_count = greatest(0, like_count - 1)
     WHERE id = p_post_id
     RETURNING like_count INTO v_like_count;
     v_liked := false;
@@ -481,7 +481,7 @@ BEGIN
   END IF;
 
   INSERT INTO public.reports (reporter_id, target_type, target_id, reason, details)
-  VALUES (v_uid, p_target_type, p_target_id, p_reason, pg_catalog.substr(pg_catalog.coalesce(p_details, ''), 1, 500))
+  VALUES (v_uid, p_target_type, p_target_id, p_reason, pg_catalog.substr(coalesce(p_details, ''), 1, 500))
   ON CONFLICT (reporter_id, target_type, target_id)
   DO UPDATE SET reason = EXCLUDED.reason, details = EXCLUDED.details
   RETURNING id INTO v_report_id;
@@ -686,7 +686,7 @@ BEGIN
   )
   VALUES (
     v_uid,
-    pg_catalog.coalesce(v_role, 'moderator'),
+    coalesce(v_role, 'moderator'),
     p_report_id,
     v_report.target_type,
     v_report.target_id,
@@ -719,11 +719,11 @@ SET search_path = ''
 AS $$
 DECLARE
   v_uid uuid := (SELECT auth.uid());
-  v_limit int := pg_catalog.greatest(1, pg_catalog.least(50, pg_catalog.coalesce(p_limit, 20)));
+  v_limit int := greatest(1, least(50, coalesce(p_limit, 20)));
   v_cursor jsonb := public.decode_cursor(p_cursor);
   v_cur_ts timestamptz;
   v_cur_id uuid;
-  v_q text := pg_catalog.nullif(pg_catalog.btrim(p_query), '');
+  v_q text := nullif(pg_catalog.btrim(p_query), '');
   v_tsq tsquery;
   v_items jsonb := '[]'::jsonb;
   v_next_cursor text := NULL;
@@ -753,8 +753,8 @@ BEGIN
         v_q IS NULL
         OR t.search_tsv @@ v_tsq
         OR t.title ILIKE '%' || v_q || '%'
-        OR pg_catalog.coalesce(t.place_name, '') ILIKE '%' || v_q || '%'
-        OR pg_catalog.coalesce(t.city, '') ILIKE '%' || v_q || '%'
+        OR coalesce(t.place_name, '') ILIKE '%' || v_q || '%'
+        OR coalesce(t.city, '') ILIKE '%' || v_q || '%'
       )
       AND (
         v_cur_ts IS NULL
@@ -768,7 +768,7 @@ BEGIN
     FROM matched m
   )
   SELECT
-    pg_catalog.coalesce(
+    coalesce(
       pg_catalog.jsonb_agg(pg_catalog.to_jsonb(n) - 'rn' ORDER BY n.rn) FILTER (WHERE n.rn <= v_limit),
       '[]'::jsonb
     ),
@@ -782,7 +782,7 @@ BEGIN
   INTO v_items, v_has_more, v_next_cursor
   FROM numbered n;
 
-  IF NOT pg_catalog.coalesce(v_has_more, false) THEN
+  IF NOT coalesce(v_has_more, false) THEN
     v_next_cursor := NULL;
     v_has_more := false;
   END IF;
@@ -809,11 +809,11 @@ SET search_path = ''
 AS $$
 DECLARE
   v_uid uuid := (SELECT auth.uid());
-  v_limit int := pg_catalog.greatest(1, pg_catalog.least(50, pg_catalog.coalesce(p_limit, 20)));
+  v_limit int := greatest(1, least(50, coalesce(p_limit, 20)));
   v_cursor jsonb := public.decode_cursor(p_cursor);
   v_cur_score double precision;
   v_cur_id uuid;
-  v_q text := pg_catalog.lower(pg_catalog.coalesce(pg_catalog.btrim(p_query), ''));
+  v_q text := pg_catalog.lower(coalesce(pg_catalog.btrim(p_query), ''));
   v_items jsonb := '[]'::jsonb;
   v_next_cursor text := NULL;
   v_has_more boolean := false;
@@ -847,7 +847,7 @@ BEGIN
           WHEN v_q = '' THEN 0.0
           WHEN p.handle::text = v_q THEN 3.0
           WHEN p.handle::text LIKE v_q || '%' THEN 2.0
-          ELSE pg_catalog.greatest(
+          ELSE greatest(
             extensions.similarity(p.handle::text, v_q),
             extensions.similarity(pg_catalog.lower(p.display_name), v_q)
           )
@@ -878,7 +878,7 @@ BEGIN
     FROM paged p
   )
   SELECT
-    pg_catalog.coalesce(
+    coalesce(
       pg_catalog.jsonb_agg(pg_catalog.to_jsonb(n) - 'rn' - 'score' ORDER BY n.rn) FILTER (WHERE n.rn <= v_limit),
       '[]'::jsonb
     ),
@@ -892,7 +892,7 @@ BEGIN
   INTO v_items, v_has_more, v_next_cursor
   FROM numbered n;
 
-  IF NOT pg_catalog.coalesce(v_has_more, false) THEN
+  IF NOT coalesce(v_has_more, false) THEN
     v_next_cursor := NULL;
     v_has_more := false;
   END IF;
@@ -972,8 +972,8 @@ SET search_path = ''
 AS $$
 DECLARE
   v_uid uuid := (SELECT auth.uid());
-  v_scope text := pg_catalog.lower(pg_catalog.coalesce(pg_catalog.btrim(p_scope), 'discover'));
-  v_limit int := pg_catalog.greatest(1, pg_catalog.least(50, pg_catalog.coalesce(p_limit, 20)));
+  v_scope text := pg_catalog.lower(coalesce(pg_catalog.btrim(p_scope), 'discover'));
+  v_limit int := greatest(1, least(50, coalesce(p_limit, 20)));
   v_cursor jsonb := public.decode_cursor(p_cursor);
   v_cur_ts timestamptz;
   v_cur_id uuid;
@@ -1056,7 +1056,7 @@ BEGIN
     FROM visible_posts vp
   )
   SELECT
-    pg_catalog.coalesce(
+    coalesce(
       pg_catalog.jsonb_agg(pg_catalog.to_jsonb(n) - 'rn' ORDER BY n.rn) FILTER (WHERE n.rn <= v_limit),
       '[]'::jsonb
     ),
@@ -1070,7 +1070,7 @@ BEGIN
   INTO v_items, v_has_more, v_next_cursor
   FROM numbered n;
 
-  IF NOT pg_catalog.coalesce(v_has_more, false) THEN
+  IF NOT coalesce(v_has_more, false) THEN
     v_next_cursor := NULL;
     v_has_more := false;
   END IF;
@@ -1115,14 +1115,14 @@ BEGIN
       AND NOT t.is_hidden_by_mod
       AND (p_type IS NULL OR t.type = p_type)
       AND (p_tags IS NULL OR pg_catalog.cardinality(p_tags) = 0 OR t.tags @> p_tags)
-      AND (p_city IS NULL OR pg_catalog.btrim(p_city) = '' OR pg_catalog.lower(pg_catalog.coalesce(t.city, '')) = pg_catalog.lower(pg_catalog.btrim(p_city)))
-      AND NOT (t.id = ANY(pg_catalog.coalesce(p_exclude_ids, '{}')))
+      AND (p_city IS NULL OR pg_catalog.btrim(p_city) = '' OR pg_catalog.lower(coalesce(t.city, '')) = pg_catalog.lower(pg_catalog.btrim(p_city)))
+      AND NOT (t.id = ANY(coalesce(p_exclude_ids, '{}')))
     ORDER BY pg_catalog.random()
     LIMIT 16
   )
   SELECT
-    pg_catalog.coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(p)), '[]'::jsonb),
-    pg_catalog.coalesce(pg_catalog.array_agg(p.id), '{}')
+    coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(p)), '[]'::jsonb),
+    coalesce(pg_catalog.array_agg(p.id), '{}')
   INTO v_candidates, v_candidate_ids
   FROM pool p;
 
@@ -1136,7 +1136,7 @@ BEGIN
     v_uid,
     pg_catalog.jsonb_build_object(
       'type', p_type,
-      'tags', pg_catalog.coalesce(p_tags, '{}'),
+      'tags', coalesce(p_tags, '{}'),
       'city', p_city
     ),
     v_candidate_ids,
@@ -1268,7 +1268,7 @@ BEGIN
   END IF;
 
   v_window_start := pg_catalog.to_timestamp(
-    pg_catalog.floor(pg_catalog.extract(epoch FROM v_now) / p_window_seconds) * p_window_seconds
+    pg_catalog.floor(extract(epoch FROM v_now) / p_window_seconds) * p_window_seconds
   );
   v_reset_at := v_window_start + (p_window_seconds || ' seconds')::interval;
 
@@ -1279,7 +1279,7 @@ BEGIN
   RETURNING count INTO v_count;
 
   v_allowed := v_count <= p_limit;
-  v_remaining := pg_catalog.greatest(0, p_limit - v_count);
+  v_remaining := greatest(0, p_limit - v_count);
 
   RETURN pg_catalog.jsonb_build_object(
     'allowed', v_allowed,
