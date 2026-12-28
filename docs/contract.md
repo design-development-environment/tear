@@ -227,6 +227,7 @@ Indexes: `(following_id, status, created_at DESC)`, `(follower_id, status, creat
 #### `public.blocks`
 `(blocker_id uuid FK, blocked_id uuid FK, created_at timestamptz)` PK `(blocker_id, blocked_id)`, CHECK `blocker_id <> blocked_id`.
 Index: `(blocked_id, blocker_id)`.
+*Trigger `handle_new_block()` (AFTER INSERT): atomically deletes mutual rows in `follows` (updating follower/following counts) and cancels `pending` rows in `plan_invites` between `blocker_id` and `blocked_id`.*
 
 #### `public.mutes` *(v2/gold)*
 `(muter_id uuid FK, muted_id uuid FK, created_at timestamptz)` PK `(muter_id, muted_id)`, CHECK `muter_id <> muted_id`.
@@ -237,6 +238,7 @@ Index: `(blocked_id, blocker_id)`.
 | `id` | `uuid` | PK | |
 | `author_id` | `uuid` | NOT NULL, FK → `profiles(id)` ON DELETE CASCADE | |
 | `ticket_id` | `uuid` | NULL, FK → `tickets(id)` ON DELETE SET NULL | Owner's source ticket |
+| `repost_of_post_id` | `uuid` | NULL, FK → `posts(id)` ON DELETE SET NULL | v2/gold repost/quote reference |
 | `caption` | `text` | NOT NULL DEFAULT '', CHECK length ≤ 500 | |
 | `visibility` | `ticket_visibility` | NOT NULL DEFAULT `'public'`, CHECK `visibility IN ('public','followers')` | Never `'private'` |
 | `snapshot_json` | `jsonb` | NOT NULL | Public-safe frozen copy: `{type, title, subtitle, place_name, city, event_date, tags, meta, image_aspect, image_blurhash, barcode_code, torn_at, torn_rating, torn_stamp_style}` — **strips `private_notes`, exact street address if owner opts out, raw capture refs** |
@@ -381,6 +383,7 @@ All RPCs validate `(select auth.uid())` (except `service_role`-only `consume_rat
 | `create_report` | `p_target_type, p_target_id, p_reason, p_details` | `{ report_id, auto_hidden: bool }` | Inserts `reports`, inserts `user_hidden_items` for reporter immediately; auto-sets `is_hidden_by_mod = true` when **≥ 3 distinct reporters** have open reports on the same item. |
 | `mod_resolve_report` | `p_report_id, p_action, p_note` | `{ report, action_id }` | **Moderator/admin only.** Updates report status, applies hide/unhide/delete/suspend action, writes immutable `moderation_actions`, optionally notifies reporter/author. |
 | `search_tickets` | `p_query text, p_type ticket_type, p_status ticket_status, p_tags text[], p_cursor text, p_limit int` | `{ items[], next_cursor }` | Owner-only FTS + trigram + filter + cursor pagination. |
+| `search_people` | `p_query text, p_cursor text, p_limit int` | `{ items[], next_cursor }` | Authenticated trigram search on `profiles.handle`/`display_name`; excludes `is_suspended` and `is_blocked(me, id)`. |
 | `get_feed` | `p_scope text ('following'\|'discover'), p_cursor text, p_limit int` | `{ items[], next_cursor }` | Excludes blocked users, muted users, `is_hidden_by_mod`, and `user_hidden_items`. Joins author summary + `viewer_liked` + `viewer_saved`. |
 | `pick_random_ticket` | `p_type ticket_type, p_tags text[], p_city text, p_exclude_ids uuid[]` | `{ candidates[], picked_ticket, spin_id }` | Owner-only pool of `status IN ('saved','planned')`, logs to `spinner_spins`. |
 | `join_plan_by_code` | `p_invite_code text, p_rsvp rsvp_status` | `{ plan, invite }` | Joins non-cancelled plan if creator not blocked and below `max_attendees`. |
@@ -536,7 +539,7 @@ All user-facing Edge Functions handle CORS preflight (`OPTIONS`), verify JWT via
 | **Ticket Detail** `/ticket/[id]` | `tickets` (owner), `ticket_reminders`, `signed-media` | `UPDATE tickets`, `DELETE tickets`, `tear_ticket` RPC, reminder schedule, `post-ticket`, client `view-shot` share | Loading skeleton, 3D tilt, drag-to-tear stub, stamp slam + confetti, torn read/edit mode, 404 private guard |
 | **Pick One** `/pick` | `pick_random_ticket` RPC | Filter by type/tag/city, log `accepted` on `spinner_spins` | Empty pool prompt, spinning reel animation, result card + "Let's go" / "Spin again" |
 | **Social Feed** `/(tabs)/feed` | `get_feed` RPC (`following`\|`discover`), `signed-media` | `toggle_like`, `save_ticket_from_post`, `INSERT post_comments`, `create_report`, `INSERT blocks` | Skeleton, empty following (prompt Discover), like burst, hidden/reported instant removal |
-| **People & Profile** `/u/[handle]` | `profiles`, public/follower `posts`, `stamps`, `streaks` (owner) | `follows` insert/delete, `blocks` insert/delete, `create_report` | Private/blocked shell state, stats pop-in, stamp shelf, edit profile sheet (owner) |
+| **People & Profile** `/u/[handle]` | `search_people` RPC, `profiles`, public/follower `posts`, `stamps`, `streaks` (owner) | `follows` insert/delete, `blocks` insert/delete, `create_report` | Private/blocked shell state, stats pop-in, stamp shelf, edit profile sheet (owner) |
 | **Plans & RSVP** `/(tabs)/plans` & `/plan/[id]` | `plans`, `plan_invites` | Create plan (optionally from ticket), invite friends, RSVP `going`/`maybe`/`declined`, `join_plan_by_code` | Empty state, invite link share, capacity full error, cancelled badge |
 | **Notifications** `/notifications` | `notifications` (cursor) | `mark_notifications_read` RPC | Skeleton, unread dot, empty inbox, deep-link tap |
 | **Streaks & Stamps** `/stamps` | `streaks`, `stamps` | Update `weekly_target` | Progress rings, locked vs earned stamps, share badge |
