@@ -38,7 +38,7 @@ STABLE
 SET search_path = ''
 AS $$
   SELECT (
-    pg_catalog.current_user IN ('postgres', 'supabase_admin', 'service_role')
+    current_user IN ('postgres', 'supabase_admin', 'service_role')
     OR pg_catalog.current_setting('role', true) = 'service_role'
     OR pg_catalog.current_setting('app.bypass_column_guards', true) = 'on'
   );
@@ -58,10 +58,10 @@ DECLARE
   v_display_name text;
   v_suffix text;
 BEGIN
-  v_raw_handle := pg_catalog.coalesce(
+  v_raw_handle := coalesce(
     NEW.raw_user_meta_data ->> 'handle',
     NEW.raw_user_meta_data ->> 'preferred_username',
-    pg_catalog.split_part(pg_catalog.coalesce(NEW.email, ''), '@', 1),
+    pg_catalog.split_part(coalesce(NEW.email, ''), '@', 1),
     'tearuser'
   );
   v_base_handle := pg_catalog.regexp_replace(pg_catalog.lower(v_raw_handle), '[^a-z0-9_]', '', 'g');
@@ -76,7 +76,7 @@ BEGIN
     v_final_handle := pg_catalog.substr(v_base_handle, 1, 18) || '_' || v_suffix;
   END IF;
 
-  v_display_name := pg_catalog.btrim(pg_catalog.coalesce(
+  v_display_name := pg_catalog.btrim(coalesce(
     NEW.raw_user_meta_data ->> 'full_name',
     NEW.raw_user_meta_data ->> 'name',
     v_final_handle
@@ -144,7 +144,7 @@ DECLARE
 BEGIN
   -- Normalize tags to lowercase trimmed unique values (max 12, each <= 32 chars)
   IF NEW.tags IS NOT NULL AND pg_catalog.cardinality(NEW.tags) > 0 THEN
-    SELECT pg_catalog.coalesce(pg_catalog.array_agg(t_clean), '{}')
+    SELECT coalesce(pg_catalog.array_agg(t_clean), '{}')
     INTO v_norm_tags
     FROM (
       SELECT DISTINCT pg_catalog.substr(pg_catalog.lower(pg_catalog.btrim(t)), 1, 32) AS t_clean
@@ -347,15 +347,15 @@ BEGIN
       INSERT INTO public.notifications (recipient_id, actor_id, kind, entity_type, entity_id)
       VALUES (NEW.follower_id, NEW.following_id, 'follow_accepted', 'profile', NEW.following_id);
     ELSIF OLD.status = 'accepted' AND NEW.status = 'pending' THEN
-      UPDATE public.profiles SET following_count = pg_catalog.greatest(0, following_count - 1) WHERE id = NEW.follower_id;
-      UPDATE public.profiles SET followers_count = pg_catalog.greatest(0, followers_count - 1) WHERE id = NEW.following_id;
+      UPDATE public.profiles SET following_count = greatest(0, following_count - 1) WHERE id = NEW.follower_id;
+      UPDATE public.profiles SET followers_count = greatest(0, followers_count - 1) WHERE id = NEW.following_id;
     END IF;
     RETURN NEW;
 
   ELSIF TG_OP = 'DELETE' THEN
     IF OLD.status = 'accepted' THEN
-      UPDATE public.profiles SET following_count = pg_catalog.greatest(0, following_count - 1) WHERE id = OLD.follower_id;
-      UPDATE public.profiles SET followers_count = pg_catalog.greatest(0, followers_count - 1) WHERE id = OLD.following_id;
+      UPDATE public.profiles SET following_count = greatest(0, following_count - 1) WHERE id = OLD.follower_id;
+      UPDATE public.profiles SET followers_count = greatest(0, followers_count - 1) WHERE id = OLD.following_id;
     END IF;
     RETURN OLD;
   END IF;
@@ -385,9 +385,9 @@ BEGIN
     END IF;
     RETURN NEW;
   ELSIF TG_OP = 'DELETE' THEN
-    UPDATE public.profiles SET posts_count = pg_catalog.greatest(0, posts_count - 1) WHERE id = OLD.author_id;
+    UPDATE public.profiles SET posts_count = greatest(0, posts_count - 1) WHERE id = OLD.author_id;
     IF OLD.repost_of_post_id IS NOT NULL THEN
-      UPDATE public.posts SET repost_count = pg_catalog.greatest(0, repost_count - 1) WHERE id = OLD.repost_of_post_id;
+      UPDATE public.posts SET repost_count = greatest(0, repost_count - 1) WHERE id = OLD.repost_of_post_id;
     END IF;
     RETURN OLD;
   END IF;
@@ -450,7 +450,7 @@ BEGIN
 
   ELSIF TG_OP = 'UPDATE' THEN
     IF OLD.is_hidden_by_mod = false AND NEW.is_hidden_by_mod = true THEN
-      UPDATE public.posts SET comment_count = pg_catalog.greatest(0, comment_count - 1) WHERE id = NEW.post_id;
+      UPDATE public.posts SET comment_count = greatest(0, comment_count - 1) WHERE id = NEW.post_id;
     ELSIF OLD.is_hidden_by_mod = true AND NEW.is_hidden_by_mod = false THEN
       UPDATE public.posts SET comment_count = comment_count + 1 WHERE id = NEW.post_id;
     END IF;
@@ -458,7 +458,7 @@ BEGIN
 
   ELSIF TG_OP = 'DELETE' THEN
     IF NOT OLD.is_hidden_by_mod THEN
-      UPDATE public.posts SET comment_count = pg_catalog.greatest(0, comment_count - 1) WHERE id = OLD.post_id;
+      UPDATE public.posts SET comment_count = greatest(0, comment_count - 1) WHERE id = OLD.post_id;
     END IF;
     RETURN OLD;
   END IF;
@@ -483,7 +483,7 @@ BEGIN
     UPDATE public.collections SET item_count = item_count + 1 WHERE id = NEW.collection_id;
     RETURN NEW;
   ELSIF TG_OP = 'DELETE' THEN
-    UPDATE public.collections SET item_count = pg_catalog.greatest(0, item_count - 1) WHERE id = OLD.collection_id;
+    UPDATE public.collections SET item_count = greatest(0, item_count - 1) WHERE id = OLD.collection_id;
     RETURN OLD;
   END IF;
   RETURN NULL;
@@ -517,7 +517,7 @@ BEGIN
         'plan_invite',
         'plan',
         NEW.plan_id,
-        pg_catalog.jsonb_build_object('title', pg_catalog.coalesce(v_plan_title, ''))
+        pg_catalog.jsonb_build_object('title', coalesce(v_plan_title, ''))
       );
     END IF;
     RETURN NEW;
@@ -531,7 +531,7 @@ BEGIN
         'plan_rsvp',
         'plan',
         NEW.plan_id,
-        pg_catalog.jsonb_build_object('rsvp', NEW.rsvp, 'title', pg_catalog.coalesce(v_plan_title, ''))
+        pg_catalog.jsonb_build_object('rsvp', NEW.rsvp, 'title', coalesce(v_plan_title, ''))
       );
     END IF;
     RETURN NEW;

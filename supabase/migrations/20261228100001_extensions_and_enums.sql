@@ -136,7 +136,7 @@ IMMUTABLE
 PARALLEL SAFE
 SET search_path = ''
 AS $$
-  SELECT pg_catalog.coalesce(pg_catalog.array_to_string(p_tags, ' '), '');
+  SELECT coalesce(pg_catalog.array_to_string(p_tags, ' '), '');
 $$;
 
 -- Opaque base64url cursor helpers for deterministic keyset pagination
